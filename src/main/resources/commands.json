@@ -1,0 +1,16 @@
+{
+  "pattern": ["subcommand", "flags", "arguments[]", "action"],
+  "subcommands": {
+    "sample": {
+      "flags": ["d"],
+      "method": "testConnection",
+      "description": "Just runs a test"
+    },
+    "heartbeat": {
+      "method": "testConnection"
+    },
+    "endpoint": {
+      "method": "testConnection"
+    }
+  }
+}
