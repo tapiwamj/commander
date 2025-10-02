@@ -3,23 +3,22 @@ package com.mj.console;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mj.HttpReach;
 import com.mj.Main;
+import com.mj.data.Flags;
+import com.mj.service.CommandActions;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.lang.reflect.Array;
 import java.lang.reflect.Method;
 import java.net.http.HttpResponse;
-import java.sql.SQLOutput;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 public class Commands {
     private final String[] loadingCharacters = {"|", "/", "-", "\\"};
+    public static CompletableFuture<Object> processfuture = null;
     private final Scanner scanner = new Scanner(System.in);
-    private final HttpReach httpReach = new HttpReach();
-    private final ObjectMapper objectMapper = new ObjectMapper();
     private final Map<String, Object> commandsMap;
+    private Flags flags = new Flags();
+    private final CommandActions commandActions = new CommandActions();
     public Commands(Map<String, Object> commandsMap) {
         this.commandsMap = (Map<String, Object>) commandsMap.get("subcommands");
     }
@@ -31,102 +30,69 @@ public class Commands {
             return;
         }
         String[] commandOptionsString = Arrays.copyOfRange(commandParts, 1, commandParts.length);
-
         List<String> commandPartsList = Arrays.asList(commandOptionsString);
         Map<String, Object> command_actions = (Map<String, Object>) commandsMap.get(given_command);
-        boolean hasArgs = command_actions.containsKey("args");
-        boolean hasFlags = command_actions.containsKey("flags");
-        List<String> user_flags = hasFlags
-                ? commandPartsList.stream().filter(s -> s.startsWith("-")).toList()
-                : List.of();
-        List<String> user_args = hasArgs
-                ? commandPartsList.stream().filter(s -> !s.startsWith("-")).toList()
-                : List.of();
-        if (hasFlags) {
-            List<String> stored_flags = (List<String>) command_actions.get("flags");
-            if (user_flags.isEmpty()) {
-                System.out.println("No flags specified");
-                return;
-            }
-            if(!checkFlags(user_flags, stored_flags)){
-                System.out.println("Unkown flags");
-                return;
-            };
-        }
-        if (hasArgs) {
-            List<String> stored_args = (List<String>) command_actions.get("args");
-            if (user_args.isEmpty()) {
-                System.out.println("No args specified");
+
+        List<String> user_flags = commandPartsList.stream().filter(s -> s.startsWith("-")).toList();
+        List<String> user_args = commandPartsList.stream().filter(s -> !s.startsWith("-")).toList();
+
+        for(String user_flag : user_flags){
+            if (!flags.checkFlagValid(user_flag)) {
+                System.out.println("Invalid command: flag "+user_flag+" is invalid");
                 return;
             }
         }
         String methodName = (String) command_actions.get("method");
         try {
-            Method method;
-            if (hasArgs && hasFlags) {
-                method = this.getClass().getMethod(methodName, List.class, List.class);
-                method.invoke(this, user_args, user_flags);
-            } else if (hasArgs) {
-                method = this.getClass().getMethod(methodName, List.class);
-                method.invoke(this, user_args);
-            } else if (hasFlags) {
-                method = this.getClass().getMethod(methodName, List.class);
-                method.invoke(this, user_flags);
-            } else {
-                method = this.getClass().getMethod(methodName);
-                method.invoke(this);
-            }
+            Method method = commandActions.getClass().getMethod(methodName);
+            method.invoke(commandActions);
         }catch (Exception e){
             e.printStackTrace();
             return;
         }
     }
-    private boolean checkFlags(List<String> user_flags, List<String> stored_flags) {
+    private boolean checkFlags(List<String> user_flags) {
         for (String flag : user_flags) {
-            if (!stored_flags.contains(flag)) {
-                return  false;
+            if (!flags.checkFlagValid(flag)) {
+                return false;
             }
         }
         return true;
-
     }
 
-    public void testConnection(){
-        try{
-            startRequest("http://localhost:3000/test");
+    public void runCommand(String flags, List<String> args) {
+        new Thread(() -> {
+            try {
+                commandActions.startRequest("http://localhost:3000/test");
+                int index = 0;
+                while (!Commands.processfuture.isDone()) {
+                    System.out.print("\r"+loadingCharacters[index]);
+                    index++;
+                    if (index >= loadingCharacters.length) {
+                        index = 0;
+                    }
+                }
+                System.out.println("\rDone processing request");
+            } catch (Exception ex) {
+                Thread.currentThread().interrupt();
+            }
+        }).start();
+        try {
+            Object result = Commands.processfuture.get();
+            //processResult(result, flags)
         }catch (Exception e){
             e.printStackTrace();
         }
     }
+
     public void run() throws IOException, InterruptedException {
         String command;
         System.out.print("Ready to run. Type in a command: ");
         command = scanner.nextLine();
         processCommands(command);
     }
-    private void startRequest(String url) throws IOException, InterruptedException{
-        CompletableFuture<HttpResponse<String>> future = httpReach.httpRequest(this, url);
-        Thread loaderThread = new Thread(() -> {
-            try {
-                int index = 0;
-                while (!future.isDone()) {
-                    System.out.print("\r"+loadingCharacters[index]);
-                    index++;
-                    if (index >= loadingCharacters.length) {
-                        index = 0;
-                    }
-                    Thread.sleep(100);
-                }
-                System.out.print("\r\033[K");
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-            }
-        });
-        loaderThread.start();
-        future.thenAccept(r -> {
-            System.out.println("\nDone!");
-            System.out.println("Status: " + r.statusCode());
-            System.out.println("Body length: " + r.body().length());
-        });
+
+    public void processFlags(){
+
     }
 }
