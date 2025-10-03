@@ -28,8 +28,11 @@ public class Main {
         }
         Commands commands = new Commands(commandsMap);
         if (args.length == 0) {
-//            commands.run();
-            commands.runCommand("",new ArrayList<>());
+            try{
+                commands.simulatedTest();
+            }catch(Exception e){
+                e.printStackTrace();
+            }
         }else{
             System.out.println("Nothing to do, imma head out now...byeeee");
         }

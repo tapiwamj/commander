@@ -9,12 +9,12 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 public class Flags {
-    private final Map<String, Function<HttpResponse<String>, String>> handlers = new HashMap<>();
+    private final Map<String, Function<Object, String>> handlers = new HashMap<>();
 
     public Flags() {
         handlers.put("-s", this::printStatus);
 //        handlers.put("-r", this::printRaw);
-//        handlers.put("-t", this::printTime);
+        handlers.put("-t", this::printTime);
 //        handlers.put("-H", this::printHeaders);
 //        handlers.put("-S", this::printSSL);
 //        handlers.put("-p", this::printPayloadSize);
@@ -22,16 +22,25 @@ public class Flags {
     public boolean checkFlagValid(String flag) {
         return handlers.containsKey(flag);
     }
-    public void process(HttpResponse<String> response, List<String> flags) {
+    public List<String> processFlags(Map<String, Object> response, List<String> flags) {
+        HttpResponse<String> webResponse = (HttpResponse<String>) response.get("response");
         List<String> flagResponses = new ArrayList<>();
         for (String flag : flags) {
-            Function<HttpResponse<String>, String> handler = handlers.get(flag);
+            Function<Object, String> handler = handlers.get(flag);
             if (handler != null) {
-                flagResponses.add(handler.apply(response));
+                flagResponses.add(handler.apply(webResponse));
             }
         }
+        return flagResponses;
     }
-    public String printStatus(HttpResponse<String> response){
-        return "Response status: " + response.statusCode();
+    public String printStatus(Object response){
+        Map<String, Object> responseMap = (Map<String, Object>) response;
+        HttpResponse<String> webResponse = (HttpResponse<String>) responseMap.get("response");
+        return "Response status: " + webResponse.statusCode();
+    }
+    public String printTime(Object response){
+        Map<String, Object> responseMap = (Map<String, Object>) response;
+        Double timeTaken = (Double) responseMap.get("time");
+        return "Response time: " + timeTaken.toString();
     }
 }

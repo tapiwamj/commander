@@ -1,20 +1,20 @@
 package com.mj.console;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.mj.HttpReach;
+import com.mj.Config;
 import com.mj.Main;
 import com.mj.data.Flags;
+import com.mj.dto.CommandResults;
 import com.mj.service.CommandActions;
 
 import java.io.IOException;
 import java.lang.reflect.Method;
-import java.net.http.HttpResponse;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
 public class Commands {
     private final String[] loadingCharacters = {"|", "/", "-", "\\"};
-    public static CompletableFuture<Object> processfuture = null;
+    private final Config configs = new Config();
+    public static CompletableFuture<Object> processFuture = null;
     private final Scanner scanner = new Scanner(System.in);
     private final Map<String, Object> commandsMap;
     private Flags flags = new Flags();
@@ -32,8 +32,9 @@ public class Commands {
         String[] commandOptionsString = Arrays.copyOfRange(commandParts, 1, commandParts.length);
         List<String> commandPartsList = Arrays.asList(commandOptionsString);
         Map<String, Object> command_actions = (Map<String, Object>) commandsMap.get(given_command);
-
-        List<String> user_flags = commandPartsList.stream().filter(s -> s.startsWith("-")).toList();
+        List<String> user_flags = new ArrayList<>(
+                commandPartsList.stream().filter(s -> s.startsWith("-")).toList()
+        );
         List<String> user_args = commandPartsList.stream().filter(s -> !s.startsWith("-")).toList();
 
         for(String user_flag : user_flags){
@@ -44,55 +45,48 @@ public class Commands {
         }
         String methodName = (String) command_actions.get("method");
         try {
-            Method method = commandActions.getClass().getMethod(methodName);
-            method.invoke(commandActions);
+            Method method = commandActions.getClass().getMethod(methodName, List.class, List.class);
+            new Thread(() -> {
+                try {
+                    method.invoke(commandActions, user_flags, user_args);
+                    int index = 0;
+                    while (!Commands.processFuture.isDone()) {
+                        System.out.print("\r"+loadingCharacters[index]);
+                        index++;
+                        if (index >= loadingCharacters.length) {
+                            index = 0;
+                        }
+                    }
+                } catch (Exception ex) {
+                    Thread.currentThread().interrupt();
+                }
+            }).start();
+
         }catch (Exception e){
             e.printStackTrace();
             return;
         }
     }
-    private boolean checkFlags(List<String> user_flags) {
-        for (String flag : user_flags) {
-            if (!flags.checkFlagValid(flag)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    public void runCommand(String flags, List<String> args) {
-        new Thread(() -> {
-            try {
-                commandActions.startRequest("http://localhost:3000/test");
-                int index = 0;
-                while (!Commands.processfuture.isDone()) {
-                    System.out.print("\r"+loadingCharacters[index]);
-                    index++;
-                    if (index >= loadingCharacters.length) {
-                        index = 0;
-                    }
-                }
-                System.out.println("\rDone processing request");
-            } catch (Exception ex) {
-                Thread.currentThread().interrupt();
-            }
-        }).start();
-        try {
-            Object result = Commands.processfuture.get();
-            //processResult(result, flags)
-        }catch (Exception e){
-            e.printStackTrace();
+    public static void processResult(List<String> flags, Map<String, Object> result, CommandResults  commandResults) {
+        List<String> parsedResults = commandResults.processResult(result, flags);
+        for(String parsedResult : parsedResults){
+            System.out.println("\r"+parsedResult);
         }
     }
-
     public void run() throws IOException, InterruptedException {
         String command;
         System.out.print("Ready to run. Type in a command: ");
         command = scanner.nextLine();
-        processCommands(command);
+        processCommands("ping "+configs.props.getProperty("url"));
     }
 
-    public void processFlags(){
+    public void simulatedTest() throws IOException, InterruptedException {
+        System.out.println("Simulated Test");
+        processCommands("ping "+configs.props.getProperty("url"));
+//        processCommands("ping -s localhost:3000/test");
+    }
 
+    public static void printError(String error){
+        System.out.println(error);
     }
 }
