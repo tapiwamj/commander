@@ -1,5 +1,6 @@
 package com.mj.dto;
 
+import com.mj.Config;
 import com.mj.console.Commands;
 import com.mj.data.Flags;
 
@@ -11,11 +12,11 @@ import java.util.Map;
 
 public class CommandResults {
     Flags flags = new Flags();
+    private final Config configs = new Config();
     public List<String> processResult(Map<String, Object> result, List<String> user_flags) {
-//        System.out.println("Triggered");
         List<String> flagResponses = new ArrayList<>();
         List<String> resultResponses = new ArrayList<>();
-        resultResponses.add("Done");
+        resultResponses.add("Ping response for: " + configs.props.getProperty("url"));
         try{
             HttpResponse<String> response = (HttpResponse<String>) result.get("response");
             if(result == null){

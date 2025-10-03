@@ -11,6 +11,7 @@ public class HttpReach {
     public CompletableFuture<HttpResponse<String>> httpRequest(String url, StopWatch stopWatch) {
         try{
             HttpClient client = HttpClient.newHttpClient();
+
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
                     .GET()
@@ -20,6 +21,7 @@ public class HttpReach {
                     .completeOnTimeout(null, 10, TimeUnit.SECONDS);
         }catch(Exception e){
             e.printStackTrace();
+
         }
         return null;
     }

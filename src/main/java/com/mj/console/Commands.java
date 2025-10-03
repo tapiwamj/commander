@@ -82,7 +82,7 @@ public class Commands {
 
     public void simulatedTest() throws IOException, InterruptedException {
         System.out.println("Simulated Test");
-        processCommands("ping "+configs.props.getProperty("url"));
+        processCommands("ping -S -r "+configs.props.getProperty("url"));
 //        processCommands("ping -s localhost:3000/test");
     }
 
