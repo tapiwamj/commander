@@ -33,7 +33,7 @@ public class CommandActions {
             future.thenAccept(r -> {
                 stopWatch.stop();
                 Map<String, Object> result = new HashMap<>();
-                result.put("result", r);
+                result.put("response", r);
                 result.put("timeTaken", stopWatch.getElapsedTimeMillis());
                 Commands.processFuture.complete(r);
                 Commands.processResult(flags, result, commandResults);

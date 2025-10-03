@@ -34,8 +34,7 @@ public class Flags {
         return flagResponses;
     }
     public String printStatus(Object response){
-        Map<String, Object> responseMap = (Map<String, Object>) response;
-        HttpResponse<String> webResponse = (HttpResponse<String>) responseMap.get("response");
+        HttpResponse<String> webResponse = (HttpResponse<String>) response;
         return "Response status: " + webResponse.statusCode();
     }
     public String printTime(Object response){

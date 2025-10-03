@@ -22,7 +22,7 @@ public class CommandResults {
                 return List.of("Connection timeout");
             }
             if(user_flags != null || !user_flags.isEmpty()){
-                flagResponses.addAll(flags.processFlags(response, user_flags));
+                flagResponses.addAll(flags.processFlags(result, user_flags));
             }
             resultResponses.addAll(flagResponses);
             return resultResponses;
