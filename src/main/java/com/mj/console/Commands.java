@@ -10,6 +10,8 @@ import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class Commands {
     private final String[] loadingCharacters = {"|", "/", "-", "\\"};
@@ -37,19 +39,43 @@ public class Commands {
                 commandPartsList.stream().filter(s -> s.startsWith("-")).toList()
         );
         List<String> user_args = commandPartsList.stream().filter(s -> !s.startsWith("-")).toList();
-
-        for(String user_flag : user_flags){
-            if (!flags.checkFlagValid(user_flag)) {
-                System.out.println("Invalid command: flag "+user_flag+" is invalid");
-                return;
-            }
-        }
+        flags.checkFlags(user_flags, user_args);
         String methodName = (String) command_actions.get("method");
         if(Objects.equals(methodName, "sendPostData")){
             handlePostCommand(user_flags, (ArrayList<String>)command_actions.get("fields"), user_args);
             return;
         }
-        execCommand(methodName, user_flags, user_args);
+        preExecution(methodName, user_flags, user_args);
+    }
+    private void preExecution(String methodName, List<String> user_flags, Object args){
+        List<String> user_args = (List<String>)args;
+        if (flags.specialFlagPresent){
+            if (flags.spamPresent){
+                int index = user_args.indexOf("-spam");
+                String flagArgs = user_args.get(index+1);
+                String[] parts = flagArgs.split(",");
+                Integer frequency = Integer.parseInt(parts[0]);
+                Integer delay = Integer.parseInt(parts[1]);
+                executeWithSpam(frequency, delay, methodName, user_flags, args);
+            }
+        }else{
+            try{
+                execCommand(methodName, user_flags, user_args);
+            }catch(Exception e){
+                e.printStackTrace();
+            }
+        }
+
+    }
+    private void executeWithSpam(Integer frequency, Integer delay, String methodName, List<String> user_flags, Object args){
+        try{
+            for (int i=0; i<frequency; i++) {
+                execCommand(methodName, user_flags, args);
+                Thread.sleep(delay);
+            }
+        }catch (Exception e){
+            e.printStackTrace();
+        }
     }
     private void execCommand(String methodName, List<String> user_flags, Object args) throws IOException {
         try{
@@ -66,6 +92,7 @@ public class Commands {
             e.printStackTrace();
         }
     }
+
     private void handlePostCommand(List<String> flags, ArrayList<String> fields, List<String> user_args) throws IOException {
         String specialFlag;
         if (!flags.contains("-x") && !flags.contains("-j")) {
@@ -112,7 +139,7 @@ public class Commands {
         System.out.println("Simulated Test");
 //        processCommands("ping -S -r "+configs.props.getProperty("url"));
         processCommands("post -j -r "+configs.props.getProperty("url"));
-//        processCommands("ping -s localhost:3000/test");
+//        processCommands("ping -spam 4,500 "+configs.props.getProperty("url"));
     }
 
     public static void printError(String error){

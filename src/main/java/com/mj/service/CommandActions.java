@@ -10,6 +10,8 @@ import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public class CommandActions {
@@ -18,10 +20,25 @@ public class CommandActions {
     private final HttpReach httpReach = new HttpReach();
     private CommandResults commandResults = new CommandResults();
 
+    private void handleSpecialFlags(List<String> flags){
+        for (String flag : flags) {
+            if (flag.startsWith("-spam")) {
+                String pattern = "-spam\\((\\d+)\\s*,\\s*(\\d+)\\)";
+                Matcher matcher = Pattern.compile(pattern).matcher(flag);
+                if (matcher.matches()) {
+                    int count = Integer.parseInt(matcher.group(1));
+                    int delay = Integer.parseInt(matcher.group(2));
+                } else {
+                    System.err.println("[Error] Invalid format. Use: -spam(count,delay) e.g., -spam(10,100)");
+                }
+            }
+        }
+    }
+
     public void startRequest(List<String> flags, Object url){
         try{
             List<String> urlList = (List<String>) url;
-            String urlString = urlList.getFirst();
+            String urlString = urlList.getLast();
 
             if(urlString.isEmpty()){
                 Commands.printError("Error. No url argument is provided");

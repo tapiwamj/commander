@@ -15,6 +15,10 @@ import java.util.Scanner;
 public class Main {
     public static void main(String[] args) throws IOException, InterruptedException {
         ObjectMapper objectMapper = new ObjectMapper();
+//        String flagArgs = "4,500";
+//        String pattern = "\\d+,\\d+";
+//        System.out.println(flagArgs.matches(pattern));
+//        System.exit(1);
         Map<String, Object> commandsMap = null;
         try (InputStream input = Main.class.getClassLoader().getResourceAsStream("commands.json")) {
             if (input == null) {

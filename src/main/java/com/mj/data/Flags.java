@@ -3,15 +3,18 @@ package com.mj.data;
 import com.mj.service.JsonFormatter;
 
 import java.net.http.HttpResponse;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class Flags {
     private final Map<String, Function<Object, String>> handlers = new HashMap<>();
+    public static List<String> specialPrefixes = Arrays.asList("-spam", "-threads", "-stop");
+    public boolean specialFlagPresent = false;
+    public boolean spamPresent =  false;
+
 
     public Flags() {
         handlers.put("-s", this::printStatus);
@@ -21,9 +24,65 @@ public class Flags {
         handlers.put("-S", this::printSSL);
         handlers.put("-j", this::deadMethod);
         handlers.put("-x", this::deadMethod);
+        handlers.put("-spam", this::deadMethod);
+        handlers.put("-delay", this::deadMethod);
+        handlers.put("-stopatcode", this::deadMethod);
 //        handlers.put("-p", this::printPayloadSize);
     }
+    public void checkFlags(List<String> flags, List<String> args) {
+        for(String flag : flags){
+            if (Objects.equals(flag, "-spam")){
+                spamPresent = true;
+                specialFlagPresent  = true;
+                int index = args.indexOf(flag);
+                String flagArgs = args.get(index+1).trim();
+                String pattern = "\\d+,\\d+";
+                if (!flagArgs.matches(pattern)) {
+                    System.err.println("[Error] Invalid -spam format. Use: -spam count,delay, e.g. -spam 100,500");
+                    System.exit(1);
+                }
+                String[] parts = flagArgs.split(",");
+                int count = Integer.parseInt(parts[0]);
+                int delay = Integer.parseInt(parts[1]);
+                if (count <= 0 || delay < 0) {
+                    System.err.println("[Error] Spam count must be > 0 and delay must be >= 0.");
+                    System.exit(1);
+                }
+            }
+            else{
+                if (!checkFlagValid(flag)) {
+                    System.err.println("Invalid command: flag "+flag+" is invalid");
+                    System.exit(1);
+                }
+            }
+        }
+    }
+    public void checkFlagNumberLimit(String flag, String rawflag, Integer limit){
+        String numPart = flag.substring(8).trim();
+        if (numPart.isEmpty()) {
+            System.err.println("[Warning] No number provided for "+rawflag);
+            System.exit(1);
+        }
+        try {
+            int count = Integer.parseInt(numPart);
+            if (count <= 0) {
+                System.err.println("[Error] Invalid "+rawflag+" count: must be greater than 0.");
+                System.exit(1);
+            }
+            if (count > limit) {
+                System.err.println("[Warning] "+rawflag+" count too high (" + count + ") Max is "+ limit);
+            }
+        } catch (NumberFormatException e) {
+            System.err.println("[Error] Invalid "+rawflag+" value. Use like: [flag][number]");
+            System.exit(1);
+        }
+    }
+
     public boolean checkFlagValid(String flag) {
+        if (!handlers.containsKey(flag)) {
+            return false;
+        }
+
         return handlers.containsKey(flag);
     }
     public String deadMethod(Object response){
