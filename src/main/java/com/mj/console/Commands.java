@@ -12,6 +12,7 @@ import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 public class Commands {
     private final String[] loadingCharacters = {"|", "/", "-", "\\"};
@@ -33,7 +34,11 @@ public class Commands {
             return;
         }
         String[] commandOptionsString = Arrays.copyOfRange(commandParts, 1, commandParts.length);
-        List<String> commandPartsList = Arrays.asList(commandOptionsString);
+        List<String> commandPartsList = Arrays.stream(commandOptionsString)
+                .map(String::trim)           // trim each element
+                .filter(s -> !s.isEmpty())   // optional: remove empty strings
+                .distinct()                  // remove duplicates
+                .collect(Collectors.toList());
         Map<String, Object> command_actions = (Map<String, Object>) commandsMap.get(given_command);
         List<String> user_flags = new ArrayList<>(
                 commandPartsList.stream().filter(s -> s.startsWith("-")).toList()
@@ -168,9 +173,9 @@ public class Commands {
 
     public void simulatedTest() throws IOException, InterruptedException {
         System.out.println("Simulated Test");
-//        processCommands("ping -S -r "+configs.props.getProperty("url"));
+        processCommands("ping -H "+configs.props.getProperty("url"));
 //        processCommands("post -j -r "+configs.props.getProperty("url"));
-        processCommands("post -j -spam 10,500 "+configs.props.getProperty("url"));
+//        processCommands("post -j -spam 10,500 "+configs.props.getProperty("url"));
     }
 
     public static void printError(String error){

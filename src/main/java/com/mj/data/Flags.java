@@ -1,5 +1,6 @@
 package com.mj.data;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mj.service.CommandActions;
 import com.mj.service.JsonFormatter;
 
@@ -147,7 +148,16 @@ public class Flags {
     public String printHeaders(Object response){
         Map<String, Object> responseMap = (Map<String, Object>) response;
         HttpResponse<String> webResponse = (HttpResponse<String>) responseMap.get("response");
+        try{
+            String headersJson = new ObjectMapper()
+                    .writerWithDefaultPrettyPrinter()
+                    .writeValueAsString(webResponse.headers().map());
+            return "Headers:\n" + headersJson;
+        }catch(Exception e){
+            e.printStackTrace();
+        }
         return "Headers:\n" + webResponse.headers().toString();
+
     }
     public String printSSL(Object response){
         try{
