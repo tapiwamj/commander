@@ -19,6 +19,9 @@ public class CommandActions {
     private final String[] loadingCharacters = {"|", "/", "-", "\\"};
     private final HttpReach httpReach = new HttpReach();
     private CommandResults commandResults = new CommandResults();
+    public static boolean mustStopForCode = false;
+    public static int codeToStopFor;
+    public static int lastHTTPCode;
 
     private void handleSpecialFlags(List<String> flags){
         for (String flag : flags) {
@@ -133,6 +136,7 @@ public class CommandActions {
             }
         }
         result.put("response", response);
+        CommandActions.lastHTTPCode = response.statusCode();
         result.put("timeTaken", stopWatch.getElapsedTimeMillis());
         result.put("flags", flags);
         Commands.processFuture.complete(result);

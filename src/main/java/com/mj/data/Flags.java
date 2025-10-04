@@ -1,5 +1,6 @@
 package com.mj.data;
 
+import com.mj.service.CommandActions;
 import com.mj.service.JsonFormatter;
 
 import java.net.http.HttpResponse;
@@ -11,9 +12,10 @@ import java.util.regex.Pattern;
 
 public class Flags {
     private final Map<String, Function<Object, String>> handlers = new HashMap<>();
-    public static List<String> specialPrefixes = Arrays.asList("-spam", "-threads", "-stop");
+    public static List<String> specialPrefixes = Arrays.asList("-spam", "-threads", "-stopatcode");
     public boolean specialFlagPresent = false;
     public boolean spamPresent =  false;
+    public boolean stopAtCodePresent =  false;
 
 
     public Flags() {
@@ -46,6 +48,27 @@ public class Flags {
                 int delay = Integer.parseInt(parts[1]);
                 if (count <= 0 || delay < 0) {
                     System.err.println("[Error] Spam count must be > 0 and delay must be >= 0.");
+                    System.exit(1);
+                }
+            }
+            else if (Objects.equals(flag, "-stopatcode")){
+                stopAtCodePresent = true;
+                CommandActions.mustStopForCode = true;
+                if (!spamPresent){
+                    System.err.println("[Error] -stopatcode must be applied after the -spam flag");
+                }
+                int index = args.indexOf(flag);
+                String flagArgs = args.get(index+1).trim();
+                int code;
+                try {
+                    code = Integer.parseInt(flagArgs);
+                } catch (NumberFormatException e) {
+                    System.err.println("[Error] stopatcode flag requires a whole number as its parameter, eg, stopatcode 429");
+                    System.exit(1);
+                    return;
+                }
+                if (code <= 0) {
+                    System.err.println("[Error] Code  must be > 0.");
                     System.exit(1);
                 }
             }

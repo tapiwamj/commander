@@ -39,25 +39,33 @@ public class Commands {
                 commandPartsList.stream().filter(s -> s.startsWith("-")).toList()
         );
         List<String> user_args = commandPartsList.stream().filter(s -> !s.startsWith("-")).toList();
-        flags.checkFlags(user_flags, user_args);
+        flags.checkFlags(user_flags, commandPartsList);
         String methodName = (String) command_actions.get("method");
         if(Objects.equals(methodName, "sendPostData")){
             handlePostCommand(user_flags, (ArrayList<String>)command_actions.get("fields"), user_args);
             return;
         }
-        preExecution(methodName, user_flags, user_args);
+        preExecution(methodName, user_flags, user_args, commandPartsList);
     }
-    private void preExecution(String methodName, List<String> user_flags, Object args){
+    private void preExecution(String methodName, List<String> user_flags, Object args, List<String> commandPartsList) {
         List<String> user_args = (List<String>)args;
         if (flags.specialFlagPresent){
             if (flags.spamPresent){
-                int index = user_args.indexOf("-spam");
-                String flagArgs = user_args.get(index+1);
+                int stopatcode = 0;
+                int index = commandPartsList.indexOf("-spam");
+                String flagArgs = commandPartsList.get(index+1);
                 String[] parts = flagArgs.split(",");
                 Integer frequency = Integer.parseInt(parts[0]);
                 Integer delay = Integer.parseInt(parts[1]);
+                if (flags.stopAtCodePresent){
+                    int sacIndex = commandPartsList.indexOf("-stopatcode");
+                    String sacArgs = commandPartsList.get(sacIndex+1);
+                    stopatcode = Integer.parseInt(sacArgs);
+                    CommandActions.codeToStopFor = stopatcode;
+                }
                 executeWithSpam(frequency, delay, methodName, user_flags, args);
             }
+
         }else{
             try{
                 execCommand(methodName, user_flags, user_args);
@@ -68,10 +76,18 @@ public class Commands {
 
     }
     private void executeWithSpam(Integer frequency, Integer delay, String methodName, List<String> user_flags, Object args){
+        user_flags.removeAll(Flags.specialPrefixes);
         try{
             for (int i=0; i<frequency; i++) {
+                System.out.println("Request " + (i + 1));
                 execCommand(methodName, user_flags, args);
                 Thread.sleep(delay);
+                System.out.println("---Request end---");
+                if(CommandActions.mustStopForCode){
+                    if (CommandActions.lastHTTPCode == CommandActions.codeToStopFor){
+                        break;
+                    }
+                }
             }
         }catch (Exception e){
             e.printStackTrace();
@@ -82,7 +98,7 @@ public class Commands {
             Method method = commandActions.getClass().getMethod(methodName, List.class, Object.class);
             method.invoke(commandActions, user_flags, args);
             if (Commands.processFuture != null) {
-                Object results = Commands.processFuture.join();  // blocks until the future completes
+                Object results = Commands.processFuture.join();
                 Map<String, Object> processResult = (Map<String, Object>) results;
                 List<String> resultsFlag = (List<String>) processResult.get("flags");
                 processFutureResult(resultsFlag, processResult);
@@ -138,8 +154,8 @@ public class Commands {
     public void simulatedTest() throws IOException, InterruptedException {
         System.out.println("Simulated Test");
 //        processCommands("ping -S -r "+configs.props.getProperty("url"));
-        processCommands("post -j -r "+configs.props.getProperty("url"));
-//        processCommands("ping -spam 4,500 "+configs.props.getProperty("url"));
+//        processCommands("post -j -r "+configs.props.getProperty("url"));
+        processCommands("ping -spam 10,500 -stopatcode 429 "+configs.props.getProperty("url"));
     }
 
     public static void printError(String error){
