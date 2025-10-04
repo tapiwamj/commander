@@ -1,5 +1,7 @@
 package com.mj.data;
 
+import com.mj.service.JsonFormatter;
+
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -54,7 +56,11 @@ public class Flags {
     public String printRaw(Object response){
         Map<String, Object> responseMap = (Map<String, Object>) response;
         HttpResponse<String> webResponse = (HttpResponse<String>) responseMap.get("response");
-        return "===Raw output:===\n" + webResponse.body() + "\n===End of raw output===";
+        if (JsonFormatter.isJson(webResponse.body())) {
+            return "===Raw output:===\n\n" + JsonFormatter.printFormattedJson(webResponse.body()) + "\n\n===End of raw output===";
+        }else{
+            return "===Raw output:===\n\n" + webResponse.body() + "\n\n===End of raw output===";
+        }
     }
     public String printHeaders(Object response){
         Map<String, Object> responseMap = (Map<String, Object>) response;
