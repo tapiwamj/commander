@@ -13,12 +13,11 @@ import java.util.Map;
 public class CommandResults {
     Flags flags = new Flags();
     private final Config configs = new Config();
-    public List<String> processResult(Map<String, Object> result, List<String> user_flags) {
+
+    public List<String> resultProcessor(Map<String, Object> result, List<String> user_flags){
         List<String> flagResponses = new ArrayList<>();
         List<String> resultResponses = new ArrayList<>();
-        resultResponses.add("Ping response for: " + configs.props.getProperty("url"));
         try{
-            HttpResponse<String> response = (HttpResponse<String>) result.get("response");
             if(result == null){
                 return List.of("Connection timeout");
             }
@@ -32,4 +31,5 @@ public class CommandResults {
             return List.of(e.getMessage());
         }
     }
+
 }

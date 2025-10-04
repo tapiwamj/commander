@@ -2,8 +2,11 @@
   "baseURL": "http://localhost:3000/test",
   "subcommands": {
     "ping": {
-      "method": "startRequest",
-      "args": 1
+      "method": "startRequest"
+    },
+    "post": {
+      "method": "sendPostData",
+      "fields": ["username", "password"]
     }
   }
 }

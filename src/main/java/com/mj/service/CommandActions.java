@@ -8,11 +8,9 @@ import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 public class CommandActions {
     private final StopWatch stopWatch = new StopWatch();
@@ -20,56 +18,106 @@ public class CommandActions {
     private final HttpReach httpReach = new HttpReach();
     private CommandResults commandResults = new CommandResults();
 
-    public void startRequest(List<String> flags, List<String> url){
+    public void startRequest(List<String> flags, Object url){
         try{
-            if(url.size() > 1){
-                Commands.printError("Error. Only one url argument is expected");
-                return;
-            }
-            if(url.isEmpty()){
+            List<String> urlList = (List<String>) url;
+            String urlString = urlList.getFirst();
+
+            if(urlString.isEmpty()){
                 Commands.printError("Error. No url argument is provided");
                 return;
             }
-            flags.add("-s");
-            flags.add("-t");
-            String urlString = url.getFirst();
+            flags.addFirst("-s");
+            flags.addFirst("-t");
+            Set<String> set = new LinkedHashSet<>(flags);
+            flags.clear();
+            flags.addAll(set);
             Commands.processFuture = new CompletableFuture<>();
             CompletableFuture<HttpResponse<String>> future = httpReach.httpRequest(urlString, stopWatch);
             future.thenAccept(r -> {
                 stopWatch.stop();
-                Map<String, Object> result = new HashMap<>();
-                SSLSession sslSession = r.sslSession().orElse(null);
-                if(sslSession != null){
-                    Map<String, Object> sslInfo = new HashMap<>();
-                    sslInfo.put("protocol", sslSession.getProtocol());
-                    sslInfo.put("cipherSuite", sslSession.getCipherSuite());
-                    try {
-                        List<Map<String, Object>> certs = new ArrayList<>();
-                        for (Certificate cert : sslSession.getPeerCertificates()) {
-                            if (cert instanceof X509Certificate x509) {
-                                Map<String, Object> certMap = new HashMap<>();
-                                certMap.put("subject", x509.getSubjectDN().toString());
-                                certMap.put("issuer", x509.getIssuerDN().toString());
-                                certMap.put("validFrom", x509.getNotBefore());
-                                certMap.put("validUntil", x509.getNotAfter());
-                                certMap.put("sigAlg", x509.getSigAlgName());
-                                certs.add(certMap);
-                            }
-                        }
-                        sslInfo.put("certificates", certs);
-                        result.put("sslInfo", sslInfo);
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                    }
-                }
-                result.put("response", r);
-                result.put("timeTaken", stopWatch.getElapsedTimeMillis());
-                Commands.processFuture.complete(r);
-                Commands.processResult(flags, result, commandResults);
+                handleHTTPResponse(r, flags);
             });
         }catch(Exception e){
             e.printStackTrace();
         }
     }
-//    public Object getSSL
+    public void sendPostData(List<String> flags, Object data){
+        String type;
+        flags.addFirst("-s");
+        flags.addFirst("-t");
+        Set<String> set = new LinkedHashSet<>(flags);
+        flags.clear();
+        flags.addAll(set);
+        Map<String, Object> dataMap = (Map<String, Object>) data;
+        Map<String, String> postData = (Map<String, String>) dataMap.get("postData");
+        String urlString = dataMap.get("url").toString();
+        String specialFlag = dataMap.get("specialFlag").toString();
+        String query = buildFormData(postData, specialFlag);
+        if (specialFlag.equals("-j")) {
+            type = "application/json";
+            flags.remove("-j");
+        }else{
+            type = "application/x-www-form-urlencoded";
+            flags.remove("-x");
+
+        }
+        Commands.processFuture = new CompletableFuture<>();
+        CompletableFuture<HttpResponse<String>> future = httpReach.httpPostRequest(urlString, query, type, stopWatch);
+        future.thenAccept(r -> {
+            stopWatch.stop();
+            handleHTTPResponse(r, flags);
+        });
+    }
+
+    private String buildFormData(Map<String, String> params, String type) {
+        if ("-x".equals(type)) {
+            // Form-encoded: key1=value1&key2=value2
+            return params.entrySet()
+                    .stream()
+                    .map(entry -> entry.getKey() + "=" + entry.getValue())
+                    .collect(Collectors.joining("&"));
+        } else if ("-j".equals(type)) {
+            // JSON: { "key1": "value1", "key2": "value2" }
+            return params.entrySet()
+                    .stream()
+                    .map(entry -> "\"" + entry.getKey() + "\": \"" + entry.getValue() + "\"")
+                    .collect(Collectors.joining(", ", "{ ", " }"));
+        } else {
+            throw new IllegalArgumentException("Unsupported type: " + type);
+        }
+    }
+    private void handleHTTPResponse(HttpResponse<String> response, List<String> flags) {
+        Map<String, Object> result = new HashMap<>();
+        if (flags.contains("-S")) {
+            SSLSession sslSession = response.sslSession().orElse(null);
+            if(sslSession != null){
+                Map<String, Object> sslInfo = new HashMap<>();
+                sslInfo.put("protocol", sslSession.getProtocol());
+                sslInfo.put("cipherSuite", sslSession.getCipherSuite());
+                try {
+                    List<Map<String, Object>> certs = new ArrayList<>();
+                    for (Certificate cert : sslSession.getPeerCertificates()) {
+                        if (cert instanceof X509Certificate x509) {
+                            Map<String, Object> certMap = new HashMap<>();
+                            certMap.put("subject", x509.getSubjectDN().toString());
+                            certMap.put("issuer", x509.getIssuerDN().toString());
+                            certMap.put("validFrom", x509.getNotBefore());
+                            certMap.put("validUntil", x509.getNotAfter());
+                            certMap.put("sigAlg", x509.getSigAlgName());
+                            certs.add(certMap);
+                        }
+                    }
+                    sslInfo.put("certificates", certs);
+                    result.put("sslInfo", sslInfo);
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }
+        }
+        result.put("response", response);
+        result.put("timeTaken", stopWatch.getElapsedTimeMillis());
+        result.put("flags", flags);
+        Commands.processFuture.complete(result);
+    }
 }

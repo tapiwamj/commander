@@ -17,14 +17,18 @@ public class Flags {
         handlers.put("-t", this::printTime);
         handlers.put("-H", this::printHeaders);
         handlers.put("-S", this::printSSL);
+        handlers.put("-j", this::deadMethod);
+        handlers.put("-x", this::deadMethod);
 //        handlers.put("-p", this::printPayloadSize);
     }
     public boolean checkFlagValid(String flag) {
         return handlers.containsKey(flag);
     }
+    public String deadMethod(Object response){
+        return "";
+    }
     public List<String> processFlags(Map<String, Object> response, List<String> flags) {
         try{
-            HttpResponse<String> webResponse = (HttpResponse<String>) response.get("response");
             List<String> flagResponses = new ArrayList<>();
             for (String flag : flags) {
                 Function<Object, String> handler = handlers.get(flag);

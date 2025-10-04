@@ -25,4 +25,23 @@ public class HttpReach {
         }
         return null;
     }
+
+    public CompletableFuture<HttpResponse<String>> httpPostRequest(String url, String data, String contentType, StopWatch stopWatch) {
+        try {
+            HttpClient client = HttpClient.newHttpClient();
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .header("Content-Type", contentType) // change if sending form data
+                    .POST(HttpRequest.BodyPublishers.ofString(data))
+                    .build();
+            stopWatch.start();
+
+            return client.sendAsync(request, HttpResponse.BodyHandlers.ofString())
+                    .completeOnTimeout(null, 10, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
 }

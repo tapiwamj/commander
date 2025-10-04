@@ -19,6 +19,7 @@ public class Commands {
     private final Map<String, Object> commandsMap;
     private Flags flags = new Flags();
     private final CommandActions commandActions = new CommandActions();
+    private final CommandResults commandResults = new CommandResults();
     public Commands(Map<String, Object> commandsMap) {
         this.commandsMap = (Map<String, Object>) commandsMap.get("subcommands");
     }
@@ -44,33 +45,60 @@ public class Commands {
             }
         }
         String methodName = (String) command_actions.get("method");
-        try {
-            Method method = commandActions.getClass().getMethod(methodName, List.class, List.class);
-            new Thread(() -> {
-                try {
-                    method.invoke(commandActions, user_flags, user_args);
-                    int index = 0;
-                    while (!Commands.processFuture.isDone()) {
-                        System.out.print("\r"+loadingCharacters[index]);
-                        index++;
-                        if (index >= loadingCharacters.length) {
-                            index = 0;
-                        }
-                    }
-                } catch (Exception ex) {
-                    Thread.currentThread().interrupt();
-                }
-            }).start();
-
-        }catch (Exception e){
-            e.printStackTrace();
+        if(Objects.equals(methodName, "sendPostData")){
+            handlePostCommand(user_flags, (ArrayList<String>)command_actions.get("fields"), user_args);
             return;
         }
+        execCommand(methodName, user_flags, user_args);
     }
-    public static void processResult(List<String> flags, Map<String, Object> result, CommandResults  commandResults) {
-        List<String> parsedResults = commandResults.processResult(result, flags);
+    private void execCommand(String methodName, List<String> user_flags, Object args) throws IOException {
+        try{
+            Method method = commandActions.getClass().getMethod(methodName, List.class, Object.class);
+            method.invoke(commandActions, user_flags, args);
+            if (Commands.processFuture != null) {
+                Object results = Commands.processFuture.join();  // blocks until the future completes
+                Map<String, Object> processResult = (Map<String, Object>) results;
+                List<String> resultsFlag = (List<String>) processResult.get("flags");
+                processFutureResult(resultsFlag, processResult);
+                Commands.processFuture = null;
+            }
+        }catch (Exception e){
+            e.printStackTrace();
+        }
+    }
+    private void handlePostCommand(List<String> flags, ArrayList<String> fields, List<String> user_args) throws IOException {
+        String specialFlag;
+        if (!flags.contains("-x") && !flags.contains("-j")) {
+            throw new IllegalArgumentException("Invalid command. Flags must be either -x or -j");
+        }
+        if (flags.contains("-x") && flags.contains("-j")) {
+            throw new IllegalArgumentException("Only one flag is required. Both -x and -j flags found");
+        }
+        if (flags.contains("-x")) {
+            specialFlag = "-x";
+        }else if (flags.contains("-j")) {
+            specialFlag = "-j";
+        }else{
+            throw new IllegalArgumentException("Only one flag is required");
+        }
+        System.out.println("Enter POST data:");
+        Map<String, String> postData = new HashMap<>();
+        for(String field : fields){
+            System.out.print(field + ": ");
+            String postValue = scanner.nextLine();
+            postData.put(field, postValue);
+        }
+        Map<String, Object> finalData = new HashMap<>();
+        finalData.put("postData", postData);
+        finalData.put("url", user_args.getFirst());
+        finalData.put("specialFlag", specialFlag);
+        execCommand("sendPostData", flags, finalData);
+    }
+    public void processFutureResult(List<String> flags, Map<String, Object> result) {
+        List<String> parsedResults;
+        parsedResults = commandResults.resultProcessor(result, flags);
         for(String parsedResult : parsedResults){
-            System.out.println("\r"+parsedResult);
+            System.out.println(parsedResult);
         }
     }
     public void run() throws IOException, InterruptedException {
@@ -82,7 +110,8 @@ public class Commands {
 
     public void simulatedTest() throws IOException, InterruptedException {
         System.out.println("Simulated Test");
-        processCommands("ping -S -r "+configs.props.getProperty("url"));
+//        processCommands("ping -S -r "+configs.props.getProperty("url"));
+        processCommands("post -j -r "+configs.props.getProperty("url"));
 //        processCommands("ping -s localhost:3000/test");
     }
 
