@@ -63,31 +63,36 @@ public class CommandActions {
         }
     }
     public void sendPostData(List<String> flags, Object data){
-        String type;
-        flags.addFirst("-s");
-        flags.addFirst("-t");
-        Set<String> set = new LinkedHashSet<>(flags);
-        flags.clear();
-        flags.addAll(set);
-        Map<String, Object> dataMap = (Map<String, Object>) data;
-        Map<String, String> postData = (Map<String, String>) dataMap.get("postData");
-        String urlString = dataMap.get("url").toString();
-        String specialFlag = dataMap.get("specialFlag").toString();
-        String query = buildFormData(postData, specialFlag);
-        if (specialFlag.equals("-j")) {
-            type = "application/json";
-            flags.remove("-j");
-        }else{
-            type = "application/x-www-form-urlencoded";
-            flags.remove("-x");
+        try{
+            String type;
+            flags.addFirst("-s");
+            flags.addFirst("-t");
+            Set<String> set = new LinkedHashSet<>(flags);
+            flags.clear();
+            flags.addAll(set);
+            Map<String, Object> dataMap = (Map<String, Object>) data;
+            Map<String, String> postData = (Map<String, String>) dataMap.get("postData");
+            String urlString = dataMap.get("url").toString();
+            String specialFlag = dataMap.get("specialFlag").toString();
+            String query = buildFormData(postData, specialFlag);
+            if (specialFlag.equals("-j")) {
+                type = "application/json";
+                flags.remove("-j");
+            }else{
+                type = "application/x-www-form-urlencoded";
+                flags.remove("-x");
 
+            }
+            Commands.processFuture = new CompletableFuture<>();
+            CompletableFuture<HttpResponse<String>> future = httpReach.httpPostRequest(urlString, query, type, stopWatch);
+            future.thenAccept(r -> {
+                stopWatch.stop();
+                handleHTTPResponse(r, flags);
+            });
+        }catch(Exception e){
+            e.printStackTrace();
         }
-        Commands.processFuture = new CompletableFuture<>();
-        CompletableFuture<HttpResponse<String>> future = httpReach.httpPostRequest(urlString, query, type, stopWatch);
-        future.thenAccept(r -> {
-            stopWatch.stop();
-            handleHTTPResponse(r, flags);
-        });
+
     }
 
     private String buildFormData(Map<String, String> params, String type) {

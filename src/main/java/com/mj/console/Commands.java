@@ -41,13 +41,9 @@ public class Commands {
         List<String> user_args = commandPartsList.stream().filter(s -> !s.startsWith("-")).toList();
         flags.checkFlags(user_flags, commandPartsList);
         String methodName = (String) command_actions.get("method");
-        if(Objects.equals(methodName, "sendPostData")){
-            handlePostCommand(user_flags, (ArrayList<String>)command_actions.get("fields"), user_args);
-            return;
-        }
-        preExecution(methodName, user_flags, user_args, commandPartsList);
+        preExecution(methodName, user_flags, user_args, commandPartsList, command_actions);
     }
-    private void preExecution(String methodName, List<String> user_flags, Object args, List<String> commandPartsList) {
+    private void preExecution(String methodName, List<String> user_flags, Object args, List<String> commandPartsList,  Map<String, Object> command_actions) {
         List<String> user_args = (List<String>)args;
         if (flags.specialFlagPresent){
             if (flags.spamPresent){
@@ -63,24 +59,35 @@ public class Commands {
                     stopatcode = Integer.parseInt(sacArgs);
                     CommandActions.codeToStopFor = stopatcode;
                 }
-                executeWithSpam(frequency, delay, methodName, user_flags, args);
+                executeWithSpam(frequency, delay, methodName, user_flags, args, command_actions);
             }
-
         }else{
             try{
-                execCommand(methodName, user_flags, user_args);
+                if(Objects.equals(methodName, "sendPostData")){
+                    handlePostCommand(user_flags, (ArrayList<String>)command_actions.get("fields"), user_args, false);
+                }else{
+                    execCommand(methodName, user_flags, user_args);
+                }
             }catch(Exception e){
                 e.printStackTrace();
             }
         }
-
     }
-    private void executeWithSpam(Integer frequency, Integer delay, String methodName, List<String> user_flags, Object args){
-        user_flags.removeAll(Flags.specialPrefixes);
+    private void executeWithSpam(Integer frequency, Integer delay, String methodName, List<String> user_flags, Object args,  Map<String, Object> command_actions) {
+        List<String> user_args = (List<String>) args;
         try{
+            Map<String, Object> postData = handlePostCommand(user_flags, (ArrayList<String>)command_actions.get("fields"), user_args, true);
             for (int i=0; i<frequency; i++) {
                 System.out.println("Request " + (i + 1));
-                execCommand(methodName, user_flags, args);
+                if(Objects.equals(methodName, "sendPostData")){
+                    execCommand(
+                            (String)postData.get("methodName"),
+                            user_flags,
+                            postData.get("finalData")
+                    );
+                }else{
+                    execCommand(methodName, user_flags, args);
+                }
                 Thread.sleep(delay);
                 System.out.println("---Request end---");
                 if(CommandActions.mustStopForCode){
@@ -94,6 +101,7 @@ public class Commands {
         }
     }
     private void execCommand(String methodName, List<String> user_flags, Object args) throws IOException {
+        user_flags.removeAll(Flags.specialPrefixes);
         try{
             Method method = commandActions.getClass().getMethod(methodName, List.class, Object.class);
             method.invoke(commandActions, user_flags, args);
@@ -109,7 +117,8 @@ public class Commands {
         }
     }
 
-    private void handlePostCommand(List<String> flags, ArrayList<String> fields, List<String> user_args) throws IOException {
+    private Map<String, Object> handlePostCommand(List<String> flags, ArrayList<String> fields, List<String> user_args, boolean getResultsOnly) throws IOException {
+        Map<String, Object> result = new HashMap<>();
         String specialFlag;
         if (!flags.contains("-x") && !flags.contains("-j")) {
             throw new IllegalArgumentException("Invalid command. Flags must be either -x or -j");
@@ -133,9 +142,15 @@ public class Commands {
         }
         Map<String, Object> finalData = new HashMap<>();
         finalData.put("postData", postData);
-        finalData.put("url", user_args.getFirst());
+        finalData.put("url", user_args.getLast());
         finalData.put("specialFlag", specialFlag);
-        execCommand("sendPostData", flags, finalData);
+        result.put("methodName", "sendPostData");
+        result.put("flags", flags);
+        result.put("finalData", finalData);
+        if (!getResultsOnly){
+            execCommand("sendPostData", flags, finalData);
+        }
+        return result;
     }
     public void processFutureResult(List<String> flags, Map<String, Object> result) {
         List<String> parsedResults;
@@ -155,7 +170,7 @@ public class Commands {
         System.out.println("Simulated Test");
 //        processCommands("ping -S -r "+configs.props.getProperty("url"));
 //        processCommands("post -j -r "+configs.props.getProperty("url"));
-        processCommands("ping -spam 10,500 -stopatcode 429 "+configs.props.getProperty("url"));
+        processCommands("post -j -spam 10,500 "+configs.props.getProperty("url"));
     }
 
     public static void printError(String error){
