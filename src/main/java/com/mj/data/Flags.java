@@ -14,9 +14,9 @@ import java.util.regex.Pattern;
 public class Flags {
     private final Map<String, Function<Object, String>> handlers = new HashMap<>();
     public static List<String> specialPrefixes = Arrays.asList("-spam", "-threads", "-stopatcode");
-    public boolean specialFlagPresent = false;
-    public boolean spamPresent =  false;
-    public boolean stopAtCodePresent =  false;
+    public static boolean specialFlagPresent = false;
+    public static boolean spamPresent =  false;
+    public static boolean stopAtCodePresent =  false;
 
 
     public Flags() {
@@ -32,13 +32,18 @@ public class Flags {
         handlers.put("-stopatcode", this::deadMethod);
 //        handlers.put("-p", this::printPayloadSize);
     }
-    public void checkFlags(List<String> flags, List<String> args) {
+    public List<String> getFlags(List<String> commandPartsList){
+        List<String> user_flags = new ArrayList<>(
+                commandPartsList.stream().filter(s -> s.startsWith("-")).toList()
+        );
+        return user_flags;
+    }
+    public void checkFlags(List<String> flags, List<String> commandPartsList) {
         for(String flag : flags){
             if (Objects.equals(flag, "-spam")){
-                spamPresent = true;
-                specialFlagPresent  = true;
-                int index = args.indexOf(flag);
-                String flagArgs = args.get(index+1).trim();
+                Flags.spamPresent = true;
+                int index = commandPartsList.indexOf(flag);
+                String flagArgs = commandPartsList.get(index+1).trim();
                 String pattern = "\\d+,\\d+";
                 if (!flagArgs.matches(pattern)) {
                     System.err.println("[Error] Invalid -spam format. Use: -spam count,delay, e.g. -spam 100,500");
@@ -53,13 +58,14 @@ public class Flags {
                 }
             }
             else if (Objects.equals(flag, "-stopatcode")){
-                stopAtCodePresent = true;
-                CommandActions.mustStopForCode = true;
-                if (!spamPresent){
+                if (!Flags.spamPresent){
                     System.err.println("[Error] -stopatcode must be applied after the -spam flag");
+                    System.exit(1);
                 }
-                int index = args.indexOf(flag);
-                String flagArgs = args.get(index+1).trim();
+                Flags.stopAtCodePresent = true;
+                CommandActions.mustStopForCode = true;
+                int index = commandPartsList.indexOf(flag);
+                String flagArgs = commandPartsList.get(index+1).trim();
                 int code;
                 try {
                     code = Integer.parseInt(flagArgs);

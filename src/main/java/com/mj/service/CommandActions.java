@@ -38,22 +38,14 @@ public class CommandActions {
         }
     }
 
-    public void startRequest(List<String> flags, Object url){
+    public void startRequest(List<String> flags, String url){
         try{
-            List<String> urlList = (List<String>) url;
-            String urlString = urlList.getLast();
-
-            if(urlString.isEmpty()){
-                Commands.printError("Error. No url argument is provided");
-                return;
-            }
             flags.addFirst("-s");
             flags.addFirst("-t");
             Set<String> set = new LinkedHashSet<>(flags);
             flags.clear();
             flags.addAll(set);
-            Commands.processFuture = new CompletableFuture<>();
-            CompletableFuture<HttpResponse<String>> future = httpReach.httpRequest(urlString, stopWatch);
+            CompletableFuture<HttpResponse<String>> future = httpReach.httpRequest(url, stopWatch);
             future.thenAccept(r -> {
                 stopWatch.stop();
                 handleHTTPResponse(r, flags);

@@ -2,7 +2,7 @@
   "baseURL": "http://localhost:3000/test",
   "subcommands": {
     "ping": {
-      "method": "startRequest"
+      "command": "PING"
     },
     "post": {
       "method": "sendPostData",

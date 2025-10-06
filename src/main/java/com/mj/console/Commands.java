@@ -1,8 +1,8 @@
 package com.mj.console;
 
 import com.mj.Config;
-import com.mj.Main;
 import com.mj.data.Flags;
+import com.mj.data.ReferenceCommands;
 import com.mj.dto.CommandResults;
 import com.mj.service.CommandActions;
 
@@ -10,75 +10,107 @@ import java.io.IOException;
 import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 public class Commands {
+    private final ReferenceCommands referenceCommands = new ReferenceCommands();
     private final String[] loadingCharacters = {"|", "/", "-", "\\"};
     private final Config configs = new Config();
     public static CompletableFuture<Object> processFuture = null;
     private final Scanner scanner = new Scanner(System.in);
-    private final Map<String, Object> commandsMap;
+    private final Map<String, Object> customCommandRef;
     private Flags flags = new Flags();
     private final CommandActions commandActions = new CommandActions();
     private final CommandResults commandResults = new CommandResults();
-    public Commands(Map<String, Object> commandsMap) {
-        this.commandsMap = (Map<String, Object>) commandsMap.get("subcommands");
+    public Commands(Map<String, Object> customCommandRef) {
+        this.customCommandRef = (Map<String, Object>) customCommandRef.get("subcommands");
     }
+
     public void processCommands(String commands) throws IOException, InterruptedException {
         String[] commandParts = commands.split(" ");
         String given_command = commandParts[0];
-        if (!commandsMap.containsKey(given_command)) {
-            System.out.println("Invalid command");
-            return;
+        if (!referenceCommands.commandHandlers.containsKey(given_command)) {
+            System.out.println("Invalid command: "+given_command);
+            System.exit(1);
         }
+        String connectedCommand = given_command;
+        System.out.println("Connecting to "+connectedCommand);
         String[] commandOptionsString = Arrays.copyOfRange(commandParts, 1, commandParts.length);
         List<String> commandPartsList = Arrays.stream(commandOptionsString)
                 .map(String::trim)           // trim each element
                 .filter(s -> !s.isEmpty())   // optional: remove empty strings
                 .distinct()                  // remove duplicates
                 .collect(Collectors.toList());
-        Map<String, Object> command_actions = (Map<String, Object>) commandsMap.get(given_command);
-        List<String> user_flags = new ArrayList<>(
-                commandPartsList.stream().filter(s -> s.startsWith("-")).toList()
-        );
-        List<String> user_args = commandPartsList.stream().filter(s -> !s.startsWith("-")).toList();
-        flags.checkFlags(user_flags, commandPartsList);
-        String methodName = (String) command_actions.get("method");
-        preExecution(methodName, user_flags, user_args, commandPartsList, command_actions);
+        List<String> userFlags = flags.getFlags(commandPartsList);
+        flags.checkFlags(userFlags, commandPartsList);
+        commandConnector(connectedCommand, commandPartsList, customCommandRef);
     }
-    private void preExecution(String methodName, List<String> user_flags, Object args, List<String> commandPartsList,  Map<String, Object> command_actions) {
-        List<String> user_args = (List<String>)args;
-        if (flags.specialFlagPresent){
-            if (flags.spamPresent){
-                int stopatcode = 0;
-                int index = commandPartsList.indexOf("-spam");
-                String flagArgs = commandPartsList.get(index+1);
-                String[] parts = flagArgs.split(",");
-                Integer frequency = Integer.parseInt(parts[0]);
-                Integer delay = Integer.parseInt(parts[1]);
-                if (flags.stopAtCodePresent){
-                    int sacIndex = commandPartsList.indexOf("-stopatcode");
-                    String sacArgs = commandPartsList.get(sacIndex+1);
-                    stopatcode = Integer.parseInt(sacArgs);
-                    CommandActions.codeToStopFor = stopatcode;
-                }
-                executeWithSpam(frequency, delay, methodName, user_flags, args, command_actions);
-            }
+    public void commandConnector(String commandKey, List<String> commandPartsList, Map<String, Object> customCommandRef) {
+        Object args;
+        Map<String,Object> tempMap = new HashMap<>();
+        if(Objects.equals(commandKey, "post")){
+            Map<String, Object> specificCommandRef = (Map<String, Object>)customCommandRef.get(commandKey);
+            List<String> fields = List.class.cast(specificCommandRef.get("fields"));
+            tempMap.put("fields", fields);
+            tempMap.put("commandPartsList", commandPartsList);
+            args = tempMap;
+            referenceCommands.prePostCommand(args);
         }else{
-            try{
-                if(Objects.equals(methodName, "sendPostData")){
-                    handlePostCommand(user_flags, (ArrayList<String>)command_actions.get("fields"), user_args, false);
-                }else{
-                    execCommand(methodName, user_flags, user_args);
-                }
-            }catch(Exception e){
-                e.printStackTrace();
+            args = commandPartsList;
+        }
+        if (Flags.spamPresent){
+            int stopAtCode;
+            int index = commandPartsList.indexOf("-spam");
+            String flagArgs = commandPartsList.get(index+1);
+            String[] parts = flagArgs.split(",");
+            Integer frequency = Integer.parseInt(parts[0]);
+            Integer delay = Integer.parseInt(parts[1]);
+            if (Flags.stopAtCodePresent){
+                int sacIndex = commandPartsList.indexOf("-stopatcode");
+                String sacArgs = commandPartsList.get(sacIndex+1);
+                stopAtCode = Integer.parseInt(sacArgs);
+                CommandActions.codeToStopFor = stopAtCode;
             }
+            executeWithSpam(frequency, delay, commandKey, args, 1);
+        }else{
+            execute(commandKey, args);
         }
     }
-    private void executeWithSpam(Integer frequency, Integer delay, String methodName, List<String> user_flags, Object args,  Map<String, Object> command_actions) {
+    public void executeWithSpam(Integer frequency, Integer delay, String commandKey, Object args, Integer currentCount) {
+        try{
+            boolean stopRecursion = false;
+            System.out.println("Request " + currentCount);
+            execute(commandKey, args);
+            Thread.sleep(delay);
+            System.out.println("---Request end---");
+            if(CommandActions.mustStopForCode){
+                if (CommandActions.lastHTTPCode == CommandActions.codeToStopFor){
+                    //do something to stop the recursion
+                    stopRecursion = true;
+                }
+            }
+            if (!stopRecursion){
+                if (currentCount < frequency) {
+                    currentCount  = currentCount + 1;
+                    executeWithSpam(frequency, delay, commandKey, args, currentCount);
+                }
+            }
+        }catch (Exception e){
+            e.printStackTrace();
+        }
+    }
+    private void execute(String commandKey, Object args){
+        Commands.processFuture = new CompletableFuture<>();
+        referenceCommands.commandHandlers.get(commandKey).accept(args);
+        if (Commands.processFuture != null) {
+            Object results = Commands.processFuture.join();
+            Map<String, Object> processResult = (Map<String, Object>) results;
+            List<String> resultsFlag = (List<String>) processResult.get("flags");
+            processFutureResult(resultsFlag, processResult);
+            Commands.processFuture = null;
+        }
+    }
+    private void execduteWithSpam(Integer frequency, Integer delay, String methodName, List<String> user_flags, Object args, Map<String, Object> command_actions) {
         List<String> user_args = (List<String>) args;
         try{
             Map<String, Object> postData = handlePostCommand(user_flags, (ArrayList<String>)command_actions.get("fields"), user_args, true);
@@ -173,9 +205,9 @@ public class Commands {
 
     public void simulatedTest() throws IOException, InterruptedException {
         System.out.println("Simulated Test");
-        processCommands("ping -H "+configs.props.getProperty("url"));
+//        processCommands("ping "+configs.props.getProperty("url"));
 //        processCommands("post -j -r "+configs.props.getProperty("url"));
-//        processCommands("post -j -spam 10,500 "+configs.props.getProperty("url"));
+        processCommands("post -j -spam 2,500 "+configs.props.getProperty("url"));
     }
 
     public static void printError(String error){

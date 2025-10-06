@@ -1,0 +1,75 @@
+package com.mj.data;
+
+import com.mj.console.Commands;
+import com.mj.service.CommandActions;
+
+import java.util.*;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+public class ReferenceCommands {
+    private final Scanner scanner = new Scanner(System.in);
+    private final Flags flags = new Flags();
+    private final CommandActions commandActions = new CommandActions();
+    private static Map<String, Object> mapContainer = new HashMap<>();
+    public final Map<String, Consumer<Object>> commandHandlers = new HashMap<>();
+    public ReferenceCommands() {
+        commandHandlers.put("ping", this::pingCommand);
+        commandHandlers.put("post", this::executePostCommand);
+    }
+
+    public void pingCommand(Object commandPartsObject) {
+        List<String> commandPartsList = List.class.cast(commandPartsObject);
+        String[] unwantedFlags = {"-j", "x"};
+        List<String> userFlags = flags.getFlags(commandPartsList);
+        if (Arrays.stream(unwantedFlags)
+                .anyMatch(userFlags::contains)){
+            System.out.println("Unwanted flags detected");
+            System.exit(1);
+        }
+        String url = commandPartsList.getLast();
+        if(url.isEmpty()){
+            Commands.printError("Error. No url argument is provided");
+            System.exit(1);
+        }
+        commandActions.startRequest(userFlags, url);
+    }
+
+    public void prePostCommand(Object methodData) {
+        Map<String, Object> methodDataMap = (Map<String, Object>) methodData;
+        List<String> commandPartsList =  List.class.cast(methodDataMap.get("commandPartsList"));
+        List<String> fields = List.class.cast(methodDataMap.get("fields"));
+        String specialFlag;
+        List<String> userFlags = flags.getFlags(commandPartsList);
+        String url = commandPartsList.getLast();
+        if (!userFlags.contains("-x") && !userFlags.contains("-j")) {
+            throw new IllegalArgumentException("Invalid command. Flags must be either -x or -j");
+        }
+        if (userFlags.contains("-x") && userFlags.contains("-j")) {
+            throw new IllegalArgumentException("Only one flag is required. Both -x and -j flags found");
+        }
+        if (userFlags.contains("-x")) {
+            specialFlag = "-x";
+        }else if (userFlags.contains("-j")) {
+            specialFlag = "-j";
+        }else{
+            throw new IllegalArgumentException("Only one flag is required");
+        }
+        System.out.println("Enter POST data:");
+        Map<String, String> postData = new HashMap<>();
+        for(String field : fields){
+            System.out.print(field + ": ");
+            String postValue = scanner.nextLine();
+            postData.put(field, postValue);
+        }
+        Map<String, Object> finalData = new HashMap<>();
+        finalData.put("postData", postData);
+        finalData.put("url", url);
+        finalData.put("specialFlag", specialFlag);
+        ReferenceCommands.mapContainer.put("flags", userFlags);
+        ReferenceCommands.mapContainer.put("finalData", finalData);
+    }
+    private void executePostCommand(Object methodData) {
+        commandActions.sendPostData((List<String>) ReferenceCommands.mapContainer.get("flags"), ReferenceCommands.mapContainer.get("finalData"));
+    }
+}
