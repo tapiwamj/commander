@@ -31,5 +31,4 @@ public class CommandResults {
             return List.of(e.getMessage());
         }
     }
-
 }

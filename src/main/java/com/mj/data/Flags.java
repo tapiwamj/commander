@@ -6,17 +6,15 @@ import com.mj.service.JsonFormatter;
 
 import java.net.http.HttpResponse;
 import java.util.*;
-import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public class Flags {
     private final Map<String, Function<Object, String>> handlers = new HashMap<>();
-    public static List<String> specialPrefixes = Arrays.asList("-spam", "-threads", "-stopatcode");
-    public static boolean specialFlagPresent = false;
-    public static boolean spamPresent =  false;
+    public static List<String> specialPrefixes = Arrays.asList("-repeat", "-threads", "-stopatcode");
+    public static boolean repeatFlag =  false;
+    public static boolean queryFlag =  false;
     public static boolean stopAtCodePresent =  false;
+//    public static boolean query =  false;
 
 
     public Flags() {
@@ -27,10 +25,10 @@ public class Flags {
         handlers.put("-S", this::printSSL);
         handlers.put("-j", this::deadMethod);
         handlers.put("-x", this::deadMethod);
-        handlers.put("-spam", this::deadMethod);
+        handlers.put("-repeat", this::deadMethod);
         handlers.put("-delay", this::deadMethod);
         handlers.put("-stopatcode", this::deadMethod);
-//        handlers.put("-p", this::printPayloadSize);
+        handlers.put("-query", this::deadMethod);
     }
     public List<String> getFlags(List<String> commandPartsList){
         List<String> user_flags = new ArrayList<>(
@@ -40,13 +38,13 @@ public class Flags {
     }
     public void checkFlags(List<String> flags, List<String> commandPartsList) {
         for(String flag : flags){
-            if (Objects.equals(flag, "-spam")){
-                Flags.spamPresent = true;
+            if (Objects.equals(flag, "-repeat")){
+                Flags.repeatFlag = true;
                 int index = commandPartsList.indexOf(flag);
                 String flagArgs = commandPartsList.get(index+1).trim();
                 String pattern = "\\d+,\\d+";
                 if (!flagArgs.matches(pattern)) {
-                    System.err.println("[Error] Invalid -spam format. Use: -spam count,delay, e.g. -spam 100,500");
+                    System.err.println("[Error] Invalid -repeat format. Use: -repeat count,delay, e.g. -repeat 100,500");
                     System.exit(1);
                 }
                 String[] parts = flagArgs.split(",");
@@ -58,8 +56,8 @@ public class Flags {
                 }
             }
             else if (Objects.equals(flag, "-stopatcode")){
-                if (!Flags.spamPresent){
-                    System.err.println("[Error] -stopatcode must be applied after the -spam flag");
+                if (!Flags.repeatFlag){
+                    System.err.println("[Error] -stopatcode must be applied after the -repeat flag");
                     System.exit(1);
                 }
                 Flags.stopAtCodePresent = true;
@@ -78,6 +76,15 @@ public class Flags {
                     System.err.println("[Error] Code  must be > 0.");
                     System.exit(1);
                 }
+            }
+            else if (Objects.equals(flag, "-query")){
+                int index = commandPartsList.indexOf(flag);
+                String flagArgs = commandPartsList.get(index+1).trim();
+//                if (!flagArgs.startsWith("\"")) {
+//                    System.out.println("[Error] The query must start with \"\"");
+//                    System.exit(1);
+//                }
+                Flags.queryFlag = true;
             }
             else{
                 if (!checkFlagValid(flag)) {

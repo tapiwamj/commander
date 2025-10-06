@@ -1,6 +1,7 @@
 package com.mj.data;
 
 import com.mj.console.Commands;
+import com.mj.repositories.DatabaseConnector;
 import com.mj.service.CommandActions;
 
 import java.util.*;
@@ -8,6 +9,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 public class ReferenceCommands {
+    private final DatabaseConnector connector = new DatabaseConnector();
     private final Scanner scanner = new Scanner(System.in);
     private final Flags flags = new Flags();
     private final CommandActions commandActions = new CommandActions();
@@ -16,6 +18,7 @@ public class ReferenceCommands {
     public ReferenceCommands() {
         commandHandlers.put("ping", this::pingCommand);
         commandHandlers.put("post", this::executePostCommand);
+        commandHandlers.put("db", this::runQuery);
     }
 
     public void pingCommand(Object commandPartsObject) {
@@ -71,5 +74,8 @@ public class ReferenceCommands {
     }
     private void executePostCommand(Object methodData) {
         commandActions.sendPostData((List<String>) ReferenceCommands.mapContainer.get("flags"), ReferenceCommands.mapContainer.get("finalData"));
+    }
+    private void runQuery(Object query) {
+        connector.runRawQuery((String) query);
     }
 }
