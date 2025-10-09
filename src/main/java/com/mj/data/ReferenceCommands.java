@@ -14,11 +14,21 @@ public class ReferenceCommands {
     private final Flags flags = new Flags();
     private final CommandActions commandActions = new CommandActions();
     private static Map<String, Object> mapContainer = new HashMap<>();
-    public final Map<String, Consumer<Object>> commandHandlers = new HashMap<>();
+//    public final Map<String, Consumer<Object>> commandHandlers = new HashMap<>();
+    public final Map<String, Map<String, Consumer<Object>>> commandHandlers;
     public ReferenceCommands() {
-        commandHandlers.put("ping", this::pingCommand);
-        commandHandlers.put("post", this::executePostCommand);
-        commandHandlers.put("db", this::runQuery);
+        commandHandlers = Map.of(
+                "ping", Map.of(
+                        "executer", this::pingCommand
+                ),"post", Map.of(
+                        "executer", this::executePostCommand
+                ),"db", Map.of(
+                        "executer", this::runQuery
+                )
+        );
+//        commandHandlers.put("ping", this::pingCommand);
+//        commandHandlers.put("post", this::executePostCommand);
+//        commandHandlers.put("db", this::runQuery);
     }
 
     public void pingCommand(Object commandPartsObject) {
@@ -76,6 +86,11 @@ public class ReferenceCommands {
         commandActions.sendPostData((List<String>) ReferenceCommands.mapContainer.get("flags"), ReferenceCommands.mapContainer.get("finalData"));
     }
     private void runQuery(Object query) {
-        connector.runRawQuery((String) query);
+        Map<String, Object> queryMap = (Map<String, Object>) query;
+        if (queryMap.containsKey("values") || queryMap.containsKey("runPrepared")) {
+            connector.runPreparedQuery((String) queryMap.get("query"), queryMap.get("values"));
+        }else{
+            connector.runRawQuery((String) queryMap.get("query"));
+        }
     }
 }

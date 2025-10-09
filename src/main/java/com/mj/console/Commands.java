@@ -23,28 +23,40 @@ public class Commands {
     private Flags flags = new Flags();
     private final CommandResults commandResults = new CommandResults();
     public Commands(Map<String, Object> customCommandRef) {
-        this.customCommandRef = (Map<String, Object>) customCommandRef.get("subcommands");
+        this.customCommandRef = (Map<String, Object>) customCommandRef.get("usercommands");
     }
 
-    public void processCommands(String commands) throws IOException, InterruptedException {
+    public void processCommands(String commandQuery) throws IOException, InterruptedException {
+        String checkedCommandQuery;
+        String command;
+        boolean reWritten = false;
         Pattern pattern = Pattern.compile("\"([^\"]*)\"|(\\S+)");
-        Matcher matcher = pattern.matcher(commands);
+        String uncheckedCommand = commandQuery.split(" ")[0];
+        if (customCommandRef.containsKey(uncheckedCommand)) {
+            Map<String, Object> specificCommandRef = (Map<String, Object>) customCommandRef.get(uncheckedCommand);
+            command = (String) specificCommandRef.get("command");
+            String rewrittenCommand = commandRewrite(uncheckedCommand);
+            if (rewrittenCommand == null) {
+                checkedCommandQuery = commandQuery;
+            }else{
+                reWritten = true;
+                checkedCommandQuery = rewrittenCommand;
+            }
+        }else{
+            if (!referenceCommands.commandHandlers.containsKey(uncheckedCommand)) {
+                System.out.println("Invalid command: "+uncheckedCommand);
+                System.exit(1);
+            }
+            checkedCommandQuery = commandQuery;
+            command = uncheckedCommand;
+        }
+        Matcher matcher = pattern.matcher(checkedCommandQuery);
         List<String> commandParts = new ArrayList<>();
         while (matcher.find()) {
             if (matcher.group(1) != null) {
                 commandParts.add(matcher.group(1));
             } else {
                 commandParts.add(matcher.group(2));
-            }
-        }
-        String given_command = commandParts.get(0);
-        if (customCommandRef.containsKey(given_command)) {
-            Map<String, Object> specificCommandRef = (Map<String, Object>) customCommandRef.get(given_command);
-            given_command = (String) specificCommandRef.get("command");
-        }else{
-            if (!referenceCommands.commandHandlers.containsKey(given_command)) {
-                System.out.println("Invalid command: "+given_command);
-                System.exit(1);
             }
         }
 
@@ -55,9 +67,23 @@ public class Commands {
                 .collect(Collectors.toList());
         List<String> userFlags = flags.getFlags(commandPartsList);
         flags.checkFlags(userFlags, commandPartsList);
-        commandConnector(given_command, commandPartsList, customCommandRef);
+        commandConnector(uncheckedCommand, command, commandPartsList, customCommandRef, reWritten);
     }
-    public void commandConnector(String commandKey, List<String> commandPartsList, Map<String, Object> customCommandRef) {
+    private String commandRewrite(String command){
+        StringBuilder reWrittenCommand =  new StringBuilder();
+        Map<String, Object> specificCommandRef = (Map<String, Object>) customCommandRef.get(command);
+        String linkedCommand = (String) specificCommandRef.get("command");
+        if (linkedCommand.equals("db")) {
+            String sql = (String) specificCommandRef.get("sql");
+            reWrittenCommand.append("db")
+                    .append(" -query")
+                    .append(" ")
+                    .append(sql);
+            return reWrittenCommand.toString();
+        }
+        return null;
+    }
+    public void commandConnector(String userCommand, String commandKey, List<String> commandPartsList, Map<String, Object> customCommandRef, boolean reWritten) {
         Object args;
         Map<String,Object> tempMap = new HashMap<>();
         if(Objects.equals(commandKey, "post")){
@@ -86,11 +112,26 @@ public class Commands {
             spamRecursion(frequency, delay, commandKey, args, 1);
             return;
         }
-        if (Flags.queryFlag){
-            int index = commandPartsList.indexOf("-query");
+        if (Flags.queryFlag || Flags.pQueryFlag){
+            Map<String, Object> queryMap = new HashMap<>();
+            String flag;
+            if (Flags.queryFlag) {
+                flag = "-query";
+                if (reWritten){
+                    Map<String, Object> specificCommandRef = (Map<String, Object>)customCommandRef.get(userCommand);
+                    if (specificCommandRef.containsKey("values")) {
+                        queryMap.put("values", specificCommandRef.get("values"));
+                    }
+                }
+            }else{
+                flag = "-pquery";
+                queryMap.put("values", true);
+            }
+            int index = commandPartsList.indexOf(flag);
             String query = commandPartsList.get(index+1);
-            args = query;
-            referenceCommands.commandHandlers.get(commandKey).accept(args);
+            queryMap.put("query", query);
+            args = queryMap;
+            referenceCommands.commandHandlers.get(commandKey).get("executer").accept(args);
             return;
         }
         execute(commandKey, args);
@@ -120,7 +161,7 @@ public class Commands {
     }
     private void execute(String commandKey, Object args){
         Commands.processFuture = new CompletableFuture<>();
-        referenceCommands.commandHandlers.get(commandKey).accept(args);
+        referenceCommands.commandHandlers.get(commandKey).get("executer").accept(args);
         if (Commands.processFuture != null) {
             Object results = Commands.processFuture.join();
             Map<String, Object> processResult = (Map<String, Object>) results;
@@ -146,11 +187,14 @@ public class Commands {
 
     public void simulatedTest() throws IOException, InterruptedException {
         System.out.println("Simulated Test");
-        processCommands("ping "+configs.props.getProperty("url"));
+//        processCommands("ping "+configs.props.getProperty("url"));
 //        processCommands("post -j -r "+configs.props.getProperty("url"));
 //        processCommands("post -j -spam 2,500 "+configs.props.getProperty("url"));
 //        processCommands("hemp "+configs.props.getProperty("url"));
-//            processCommands("db -query \"SELECT * FROM states LIMIT 10;\"");
+            processCommands("db -query \"SELECT * FROM states LIMIT 10;\"");
+//        processCommands("getusers");
+//        processCommands("db -pquery \"INSERT INTO users (name, password, number) VALUES (?, ?, ?)\"");
+//                processCommands("db -pquery \"INSERT INTO users (name, password, number) VALUES (?, ?, ?)\"");
     }
 
     public static void printError(String error){

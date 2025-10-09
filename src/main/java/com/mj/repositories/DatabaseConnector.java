@@ -9,10 +9,11 @@ import java.util.*;
 
 public class DatabaseConnector {
     private final StopWatch stopWatch = new StopWatch();
-    private static final String URL = "jdbc:mysql://localhost:3306/careask";
+    private static final String URL = "jdbc:mysql://localhost:3306/afakedb";
     private static final String USER = "root";
     private static final String PASSWORD = "";
     public static Connection connection = null;
+
 
     public static void testConnection() {
         try (Connection connection = DriverManager.getConnection(URL, USER, PASSWORD)) {
@@ -24,15 +25,53 @@ public class DatabaseConnector {
         }
     }
 
-    public static void runQuery(String query){
-        Connection connection = DatabaseConnector.connection;
-        String insertSql = "INSERT INTO users (name, email) VALUES (?, ?)";
-        try (PreparedStatement ps = connection.prepareStatement(insertSql)) {
-            ps.setString(1, "Alice");
-            ps.setString(2, "alice@example.com");
-            int rowsInserted = ps.executeUpdate();
-            System.out.println(rowsInserted + " row(s) inserted.");
-        }catch (Exception e){
+    public void runPreparedQuery(String query, Object values) {
+        System.out.println("Running query: " + query);
+
+        String[] queryPieces = query.split(" ");
+        String command = queryPieces[0];
+        try(Connection connection = DriverManager.getConnection(URL, USER, PASSWORD);
+        PreparedStatement ps = connection.prepareStatement(query);
+        Scanner scanner = new Scanner(System.in);){
+            try{
+                List<String> valuesList = List.class.cast(values);
+                for (int i = 1; i <= valuesList.size(); i++) {
+                    System.out.print(valuesList.get(i-1) + ": ");
+                    String val = scanner.nextLine();
+                    ps.setString(i,val);
+                }
+            }catch(Exception e){
+                int i = 1;
+                System.out.println("Enter values for the supplied prepared query.");
+                System.out.println("Type the value and hit enter.");
+                while (true){
+                    System.out.print("Enter value "+i+". (Hit enter without value to run the query): ");
+                    String val = scanner.nextLine();
+                    if (val.isEmpty()){
+                        break;
+                    }else{
+                        ps.setString(i,val);
+                    }
+                    i++;
+                }
+            }
+
+            stopWatch.start();
+            if (command.equals("SELECT")) {
+                try (ResultSet resultSet = ps.executeQuery()) {
+                    ResultSetMetaData metaData = resultSet.getMetaData();
+                    printGeneralResults();
+                    printSelectResults(metaData, resultSet);
+                }
+            } else if (command.equals("INSERT") || command.equals("UPDATE") || command.equals("DELETE")) {
+                int affectedRows = ps.executeUpdate();
+                printGeneralResults();
+                printOtherResults(command, affectedRows);
+            } else {
+                ps.execute();
+                printGeneralResults();
+            }
+        } catch (Exception e){
             e.printStackTrace();
         }
     }

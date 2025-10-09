@@ -1,12 +1,26 @@
 {
   "baseURL": "http://localhost:3000/test",
-  "subcommands": {
-    "ping": {
+  "maincommands": {
+    "ping": "",
+    "post": "",
+    "db": ""
+  },
+  "usercommands": {
+    "csd": {
       "command": "ping"
     },
     "post": {
       "command": "post",
       "fields": ["username", "password"]
+    },
+    "getusers": {
+      "command": "db",
+      "sql": "\"SELECT * FROM users LIMIT 10;\""
+    },
+    "insertuser": {
+      "command": "db",
+      "sql": "\"INSERT INTO users (name, password, number) VALUES (?, ?, ?)\"",
+      "values": ["name", "password", "number"]
     }
   }
 }

@@ -13,6 +13,7 @@ public class Flags {
     public static List<String> specialPrefixes = Arrays.asList("-repeat", "-threads", "-stopatcode");
     public static boolean repeatFlag =  false;
     public static boolean queryFlag =  false;
+    public static boolean pQueryFlag = false;
     public static boolean stopAtCodePresent =  false;
 //    public static boolean query =  false;
 
@@ -21,7 +22,7 @@ public class Flags {
         handlers.put("-s", this::printStatus);
         handlers.put("-r", this::printRaw);
         handlers.put("-t", this::printTime);
-        handlers.put("-H", this::printHeaders);
+        handlers.put("-h", this::printHeaders);
         handlers.put("-S", this::printSSL);
         handlers.put("-j", this::deadMethod);
         handlers.put("-x", this::deadMethod);
@@ -29,6 +30,7 @@ public class Flags {
         handlers.put("-delay", this::deadMethod);
         handlers.put("-stopatcode", this::deadMethod);
         handlers.put("-query", this::deadMethod);
+        handlers.put("-pquery", this::deadMethod);
     }
     public List<String> getFlags(List<String> commandPartsList){
         List<String> user_flags = new ArrayList<>(
@@ -77,14 +79,18 @@ public class Flags {
                     System.exit(1);
                 }
             }
-            else if (Objects.equals(flag, "-query")){
+            else if (Objects.equals(flag, "-query") || Objects.equals(flag, "-pquery")){
                 int index = commandPartsList.indexOf(flag);
                 String flagArgs = commandPartsList.get(index+1).trim();
 //                if (!flagArgs.startsWith("\"")) {
 //                    System.out.println("[Error] The query must start with \"\"");
 //                    System.exit(1);
 //                }
-                Flags.queryFlag = true;
+                if (flag.equals("-query")) {
+                    Flags.queryFlag = true;
+                }else{
+                    Flags.pQueryFlag = true;
+                }
             }
             else{
                 if (!checkFlagValid(flag)) {
