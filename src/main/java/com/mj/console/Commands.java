@@ -36,6 +36,10 @@ public class Commands {
             Config.changeBaseUrl();
             return;
         }
+        if (uncheckedCommand.equals("savedbcreds")) {
+            Config.modifyDBCreds();
+            return;
+        }
         if (customCommandRef.containsKey(uncheckedCommand)) {
             Map<String, Object> specificCommandRef = (Map<String, Object>) customCommandRef.get(uncheckedCommand);
             command = (String) specificCommandRef.get("command");
@@ -198,9 +202,9 @@ public class Commands {
 //        processCommands("post -j -r "+configs.props.getProperty("url"));
 //        processCommands("post -j -spam 2,500 "+configs.props.getProperty("url"));
 //        processCommands("hemp "+configs.props.getProperty("url"));
-            processCommands("saveurl");
+//            processCommands("saveurl");
 //        processCommands("getusers");
-//        processCommands("db -pquery \"INSERT INTO users (name, password, number) VALUES (?, ?, ?)\"");
+        processCommands("db -query \"SELECT * FROM users\"");
 //                processCommands("db -pquery \"INSERT INTO users (name, password, number) VALUES (?, ?, ?)\"");
     }
 

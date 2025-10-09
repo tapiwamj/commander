@@ -16,6 +16,7 @@ import java.util.Scanner;
 public class Main {
     public static void main(String[] args) throws IOException, InterruptedException {
         ObjectMapper objectMapper = new ObjectMapper();
+        Config.init();
         Map<String, Object> commandsMap = null;
         try (InputStream input = Main.class.getClassLoader().getResourceAsStream("commands.json")) {
             if (input == null) {

@@ -25,6 +25,8 @@ public class ReferenceCommands {
                         "executer", this::executePostCommand
                 ),"db", Map.of(
                         "executer", this::runQuery
+                ),"dbtest", Map.of(
+                        "executer", this::runDBTest
                 )
         );
 //        commandHandlers.put("ping", this::pingCommand);
@@ -43,6 +45,12 @@ public class ReferenceCommands {
             System.out.println("Unwanted flags detected");
             System.exit(1);
         }
+        String url = url(flagsStop, commandPartsList);
+        System.out.println("Pinging: " + url);
+        commandActions.startRequest(userFlags, url);
+    }
+
+    public String url(int flagsStop, List<String> commandPartsList){
         String baseURL = Config.props.getProperty("url");
         String url;
         if (flagsStop == -1) {
@@ -55,13 +63,14 @@ public class ReferenceCommands {
                 url = path;
             }
         }
-        commandActions.startRequest(userFlags, url);
+        return url;
     }
 
     public void prePostCommand(Object methodData) {
         Map<String, Object> methodDataMap = (Map<String, Object>) methodData;
         List<String> commandPartsList =  List.class.cast(methodDataMap.get("commandPartsList"));
-        List<String> fields = List.class.cast(methodDataMap.get("fields"));
+
+        int flagsStop = (int) methodDataMap.get("flagsStopIndex");
         String specialFlag;
         List<String> userFlags = flags.getFlags(commandPartsList);
         String url = commandPartsList.getLast();
@@ -78,12 +87,28 @@ public class ReferenceCommands {
         }else{
             throw new IllegalArgumentException("Only one flag is required");
         }
-        System.out.println("Enter POST data:");
         Map<String, String> postData = new HashMap<>();
-        for(String field : fields){
-            System.out.print(field + ": ");
-            String postValue = scanner.nextLine();
-            postData.put(field, postValue);
+        if (methodDataMap.containsKey("fields")) {
+            System.out.println("Enter POST data:");
+            List<String> fields = List.class.cast(methodDataMap.get("fields"));
+            for(String field : fields){
+                System.out.print(field + ": ");
+                String postValue = scanner.nextLine();
+                postData.put(field, postValue);
+            }
+        }else{
+            System.out.println("Enter POST in the format: field1:value1,field2:value2,field3:value3,...:");
+            System.out.print("POST data: ");
+            String postDataString = scanner.nextLine().trim();
+            String[] postDataArr = postDataString.split(",");
+            for(String postDataItem : postDataArr){
+                String[] postDataItemArr = postDataItem.split(":");
+                if (postDataItemArr.length != 2) {
+                    System.err.println("Invalid POST data format. Use: field1:value1,field2:value2,field3:value3,...");
+                    System.exit(1);
+                }
+                postData.put(postDataItemArr[0], postDataItemArr[1]);
+            }
         }
         Map<String, Object> finalData = new HashMap<>();
         finalData.put("postData", postData);
@@ -102,5 +127,8 @@ public class ReferenceCommands {
         }else{
             connector.runRawQuery((String) queryMap.get("query"));
         }
+    }
+    private void runDBTest(Object query){
+        DatabaseConnector.testConnection();
     }
 }

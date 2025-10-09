@@ -6,7 +6,7 @@
     "db": ""
   },
   "usercommands": {
-    "csd": {
+    "test": {
       "command": "ping"
     },
     "post": {
