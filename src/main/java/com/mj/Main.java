@@ -30,7 +30,8 @@ public class Main {
         Commands commands = new Commands(commandsMap);
         if (args.length == 0) {
             try{
-                commands.simulatedTest();
+//                commands.simulatedTest();
+                commands.run();
             }catch(Exception e){
                 e.printStackTrace();
             }

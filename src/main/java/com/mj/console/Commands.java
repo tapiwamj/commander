@@ -16,7 +16,6 @@ import java.util.stream.Collectors;
 public class Commands {
     private final ReferenceCommands referenceCommands = new ReferenceCommands();
     private final String[] loadingCharacters = {"|", "/", "-", "\\"};
-    private final Config configs = new Config();
     public static CompletableFuture<Object> processFuture = null;
     private final Scanner scanner = new Scanner(System.in);
     private final Map<String, Object> customCommandRef;
@@ -28,10 +27,15 @@ public class Commands {
 
     public void processCommands(String commandQuery) throws IOException, InterruptedException {
         String checkedCommandQuery;
+        commandQuery = commandQuery.trim();
         String command;
         boolean reWritten = false;
         Pattern pattern = Pattern.compile("\"([^\"]*)\"|(\\S+)");
         String uncheckedCommand = commandQuery.split(" ")[0];
+        if (uncheckedCommand.equals("saveurl")) {
+            Config.changeBaseUrl();
+            return;
+        }
         if (customCommandRef.containsKey(uncheckedCommand)) {
             Map<String, Object> specificCommandRef = (Map<String, Object>) customCommandRef.get(uncheckedCommand);
             command = (String) specificCommandRef.get("command");
@@ -44,7 +48,7 @@ public class Commands {
             }
         }else{
             if (!referenceCommands.commandHandlers.containsKey(uncheckedCommand)) {
-                System.out.println("Invalid command: "+uncheckedCommand);
+                System.err.println("Invalid command: "+uncheckedCommand);
                 System.exit(1);
             }
             checkedCommandQuery = commandQuery;
@@ -66,8 +70,8 @@ public class Commands {
                 .distinct()                  // remove duplicates
                 .collect(Collectors.toList());
         List<String> userFlags = flags.getFlags(commandPartsList);
-        flags.checkFlags(userFlags, commandPartsList);
-        commandConnector(uncheckedCommand, command, commandPartsList, customCommandRef, reWritten);
+        int flagsStopIndex = flags.checkFlags(userFlags, commandPartsList);
+        commandConnector(uncheckedCommand, command, commandPartsList, flagsStopIndex, customCommandRef, reWritten);
     }
     private String commandRewrite(String command){
         StringBuilder reWrittenCommand =  new StringBuilder();
@@ -83,18 +87,21 @@ public class Commands {
         }
         return null;
     }
-    public void commandConnector(String userCommand, String commandKey, List<String> commandPartsList, Map<String, Object> customCommandRef, boolean reWritten) {
+    public void commandConnector(String userCommand, String commandKey, List<String> commandPartsList, int flagsStopIndex, Map<String, Object> customCommandRef, boolean reWritten) {
         Object args;
         Map<String,Object> tempMap = new HashMap<>();
         if(Objects.equals(commandKey, "post")){
             Map<String, Object> specificCommandRef = (Map<String, Object>)customCommandRef.get(commandKey);
             List<String> fields = List.class.cast(specificCommandRef.get("fields"));
             tempMap.put("fields", fields);
+            tempMap.put("flagsStopIndex", flagsStopIndex);
             tempMap.put("commandPartsList", commandPartsList);
             args = tempMap;
             referenceCommands.prePostCommand(args);
         }else{
-            args = commandPartsList;
+            tempMap.put("commandPartsList", commandPartsList);
+            tempMap.put("flagsStopIndex", flagsStopIndex);
+            args = tempMap;
         }
         if (Flags.repeatFlag){
             int stopAtCode;
@@ -182,7 +189,7 @@ public class Commands {
         String command;
         System.out.print("Ready to run. Type in a command: ");
         command = scanner.nextLine();
-        processCommands("ping "+configs.props.getProperty("url"));
+        processCommands(command);
     }
 
     public void simulatedTest() throws IOException, InterruptedException {
@@ -191,7 +198,7 @@ public class Commands {
 //        processCommands("post -j -r "+configs.props.getProperty("url"));
 //        processCommands("post -j -spam 2,500 "+configs.props.getProperty("url"));
 //        processCommands("hemp "+configs.props.getProperty("url"));
-            processCommands("db -query \"SELECT * FROM states LIMIT 10;\"");
+            processCommands("saveurl");
 //        processCommands("getusers");
 //        processCommands("db -pquery \"INSERT INTO users (name, password, number) VALUES (?, ?, ?)\"");
 //                processCommands("db -pquery \"INSERT INTO users (name, password, number) VALUES (?, ?, ?)\"");

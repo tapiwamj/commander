@@ -1,5 +1,6 @@
 package com.mj.data;
 
+import com.mj.Config;
 import com.mj.console.Commands;
 import com.mj.repositories.DatabaseConnector;
 import com.mj.service.CommandActions;
@@ -32,7 +33,9 @@ public class ReferenceCommands {
     }
 
     public void pingCommand(Object commandPartsObject) {
-        List<String> commandPartsList = List.class.cast(commandPartsObject);
+        Map comandPartsMap = (Map) commandPartsObject;
+        List<String> commandPartsList = List.class.cast(comandPartsMap.get("commandPartsList"));
+        int flagsStop = (int) comandPartsMap.get("flagsStopIndex");
         String[] unwantedFlags = {"-j", "x"};
         List<String> userFlags = flags.getFlags(commandPartsList);
         if (Arrays.stream(unwantedFlags)
@@ -40,10 +43,17 @@ public class ReferenceCommands {
             System.out.println("Unwanted flags detected");
             System.exit(1);
         }
-        String url = commandPartsList.getLast();
-        if(url.isEmpty()){
-            Commands.printError("Error. No url argument is provided");
-            System.exit(1);
+        String baseURL = Config.props.getProperty("url");
+        String url;
+        if (flagsStop == -1) {
+            url = baseURL;
+        }else{
+            if (flagsStop + 1 >= commandPartsList.size()) {
+                url = baseURL;
+            } else {
+                String path = commandPartsList.get(flagsStop + 1);
+                url = path;
+            }
         }
         commandActions.startRequest(userFlags, url);
     }

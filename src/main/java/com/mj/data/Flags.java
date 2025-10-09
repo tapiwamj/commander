@@ -38,7 +38,8 @@ public class Flags {
         );
         return user_flags;
     }
-    public void checkFlags(List<String> flags, List<String> commandPartsList) {
+    public int checkFlags(List<String> flags, List<String> commandPartsList) {
+        int flagsStop = -1;
         for(String flag : flags){
             if (Objects.equals(flag, "-repeat")){
                 Flags.repeatFlag = true;
@@ -66,13 +67,12 @@ public class Flags {
                 CommandActions.mustStopForCode = true;
                 int index = commandPartsList.indexOf(flag);
                 String flagArgs = commandPartsList.get(index+1).trim();
-                int code;
+                int code = -1;
                 try {
                     code = Integer.parseInt(flagArgs);
                 } catch (NumberFormatException e) {
                     System.err.println("[Error] stopatcode flag requires a whole number as its parameter, eg, stopatcode 429");
                     System.exit(1);
-                    return;
                 }
                 if (code <= 0) {
                     System.err.println("[Error] Code  must be > 0.");
@@ -82,10 +82,6 @@ public class Flags {
             else if (Objects.equals(flag, "-query") || Objects.equals(flag, "-pquery")){
                 int index = commandPartsList.indexOf(flag);
                 String flagArgs = commandPartsList.get(index+1).trim();
-//                if (!flagArgs.startsWith("\"")) {
-//                    System.out.println("[Error] The query must start with \"\"");
-//                    System.exit(1);
-//                }
                 if (flag.equals("-query")) {
                     Flags.queryFlag = true;
                 }else{
@@ -97,8 +93,14 @@ public class Flags {
                     System.err.println("Invalid command: flag "+flag+" is invalid");
                     System.exit(1);
                 }
+
             }
+            if(flagsStop == -1){
+                flagsStop = 0;
+            }
+            flagsStop++;
         }
+        return flagsStop;
     }
     public void checkFlagNumberLimit(String flag, String rawflag, Integer limit){
         String numPart = flag.substring(8).trim();
